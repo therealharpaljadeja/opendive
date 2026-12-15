@@ -64,6 +64,18 @@ final class OpenDiveCoreTests: XCTestCase {
         XCTAssertNil(ActionExecutor.virtualKeyCode(for: "nonexistent_key"))
     }
 
+    @MainActor
+    func testFastPathAndWAVHeader() {
+        XCTAssertEqual(AgentOrchestrator.matchFastPath("Open Safari."), .openApp(name: "Safari"))
+        XCTAssertEqual(AgentOrchestrator.matchFastPath("new tab"), .pressKey(key: "t", modifiers: ["cmd"]))
+        XCTAssertNil(AgentOrchestrator.matchFastPath("Open Safari and go to github.com"))
+        XCTAssertNil(AgentOrchestrator.matchFastPath("Click the blue Sign In button"))
+
+        let wav = CloudSTTEngine.wrapWAV(pcm16Mono16k: Data(repeating: 0, count: 320))
+        XCTAssertEqual(wav.count, 44 + 320)
+        XCTAssertEqual(String(data: wav.prefix(4), encoding: .ascii), "RIFF")
+    }
+
     func testLiveNexusStreamingToolCallWhenKeyPresent() async throws {
         guard let apiKey = ProcessInfo.processInfo.environment["FIREWORKS_API_KEY"], !apiKey.isEmpty else {
             throw XCTSkip("FIREWORKS_API_KEY not set")

@@ -30,10 +30,10 @@ public final class ActionExecutor: @unchecked Sendable {
 
             for clickIdx in 1...max(1, clicks) {
                 postMouse(type: downType, point: pt, button: mouseBtn, clickState: Int64(clickIdx))
-                try await Task.sleep(for: .milliseconds(18))
+                try await Task.sleep(for: .milliseconds(8))
                 postMouse(type: upType, point: pt, button: mouseBtn, clickState: Int64(clickIdx))
                 if clickIdx < clicks {
-                    try await Task.sleep(for: .milliseconds(35))
+                    try await Task.sleep(for: .milliseconds(25))
                 }
             }
 
@@ -71,7 +71,7 @@ public final class ActionExecutor: @unchecked Sendable {
             process.arguments = ["-a", name]
             try process.run()
             process.waitUntilExit()
-            try await Task.sleep(for: .milliseconds(180))
+            try await Task.sleep(for: .milliseconds(60))
 
         case .wait(let ms):
             let clamped = max(10, min(3000, ms))
@@ -139,7 +139,7 @@ public final class ActionExecutor: @unchecked Sendable {
                 down.post(tap: .cghidEventTap)
                 up.post(tap: .cghidEventTap)
             }
-            try await Task.sleep(for: .milliseconds(4))
+            try await Task.sleep(for: .milliseconds(1))
         }
     }
 

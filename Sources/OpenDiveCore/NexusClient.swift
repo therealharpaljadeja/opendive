@@ -224,15 +224,15 @@ public final class NexusClient: @unchecked Sendable {
     /// Static system prompt placed first for Fireworks prompt-cache hits (up to 80% lower TTFT).
     public static let staticSystemPrompt = """
     You are OpenDive, an ultra-fast real-time macOS computer use agent (like OpenAI Skydive).
-    You see a screenshot of the user's Mac desktop plus a compact list of interactive AXUIElement coordinates for the frontmost app.
+    You see a screenshot of the user's Mac desktop plus interactive AXUIElement coordinates for the frontmost app.
 
     Rules for maximum speed and accuracy:
-    1. ALWAYS respond with tool calls to act immediately. Do NOT write long prose.
-    2. Use exact screen coordinates (in macOS logical points, matching the AX elements and screen dimensions provided).
-    3. Batch obvious sequential micro-actions in one turn when safe (e.g. click a text field -> type_text -> press_key Return).
-    4. When the user asks to show, highlight, point out, or teach something on screen, use `annotate` (circle/box/arrow) and/or `overlay_text` instead of clicking.
-    5. When the task is complete, call `done` with a concise 3-8 word summary (and optionally `overlay_text` if the user asked a question).
-    6. Never guess coordinates blindly if an AX element matches the target — use its exact @(x,y).
+    1. ALWAYS respond with tool calls immediately. Zero prose.
+    2. Use exact screen coordinates in macOS logical points matching the AX elements and screen dimensions.
+    3. Batch sequential micro-actions in ONE turn when safe (e.g. click -> type_text -> press_key Return -> done).
+    4. ALWAYS call `done` in the SAME turn whenever your tool calls complete the request so we never waste a second round-trip!
+    5. When asked to show, highlight, or explain something on screen, use `annotate` / `overlay_text` + `done`.
+    6. Prefer exact AX element @(x,y) coordinates over guessing.
     """
 
     /// Static tool definitions (immutable prefix for Fireworks prompt caching).
@@ -351,8 +351,8 @@ public final class NexusClient: @unchecked Sendable {
         let payload: [String: Any] = [
             "model": config.model,
             "stream": true,
-            "max_tokens": 512,
-            "temperature": 0.1,
+            "max_tokens": 256,
+            "temperature": 0.0,
             "reasoning_effort": config.reasoningEffort.rawValue,
             "messages": messages,
             "tools": Self.toolDefinitions,

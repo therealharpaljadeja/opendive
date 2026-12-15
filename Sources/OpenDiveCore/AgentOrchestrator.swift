@@ -214,25 +214,35 @@ public final class AgentOrchestrator: ObservableObject {
             }
         }
 
+        // Instant local fast-path (<15ms, zero network round-trip) for unambiguous OS commands
+        if let fastAction = Self.matchFastPath(command) {
+            await performSingleAction(fastAction, config: config)
+            metrics.firstActionMs = (CFAbsoluteTimeGetCurrent() - turnStart) * 1000.0
+            metrics.totalMs = metrics.firstActionMs
+            metrics.actionCount = 1
+            metrics.servedModel = "local-fast-path"
+            self.lastMetrics = metrics
+            return metrics
+        }
+
         var stepPrompt = command
         for step in 0..<config.maxStepsPerTurn {
             if Task.isCancelled { break }
 
-            // 1. Grab hot frame from ScreenCaptureKit ring-buffer + AX tree
+            // 1. Grab hot frame + AX tree IN PARALLEL off MainActor
             let capT0 = CFAbsoluteTimeGetCurrent()
-            let frame: ScreenFrame?
-            do {
-                frame = try await captureBuffer.grabLatestFrame()
-            } catch {
-                frame = nil
-            }
-            let capMs = (CFAbsoluteTimeGetCurrent() - capT0) * 1000.0
-            if step == 0 { metrics.captureMs = capMs }
+            let captureBuf = self.captureBuffer
+            async let frameTask: ScreenFrame? = try? await captureBuf.grabLatestFrame()
+            async let axTask: String = Task.detached(priority: .userInitiated) {
+                AccessibilityTree.formattedContext()
+            }.value
 
-            let axT0 = CFAbsoluteTimeGetCurrent()
-            let axContext = AccessibilityTree.formattedContext()
-            let axMs = (CFAbsoluteTimeGetCurrent() - axT0) * 1000.0
-            if step == 0 { metrics.axMs = axMs }
+            let (frame, axContext) = await (frameTask, axTask)
+            let prepMs = (CFAbsoluteTimeGetCurrent() - capT0) * 1000.0
+            if step == 0 {
+                metrics.captureMs = prepMs
+                metrics.axMs = 0
+            }
 
             // Frame-diff check: skip resending identical pixels on follow-up steps
             var frameToSend = frame
@@ -300,7 +310,7 @@ public final class AgentOrchestrator: ObservableObject {
                 }
 
                 // Short settle before capturing next frame for multi-step continuation
-                try? await Task.sleep(for: .milliseconds(160))
+                try? await Task.sleep(for: .milliseconds(80))
                 stepPrompt = "Continue fulfilling: \"\(command)\". Actions just executed: \(executedDescriptions.joined(separator: ", ")). Call `done` if finished."
             } catch {
                 if !Task.isCancelled {
@@ -373,6 +383,103 @@ public final class AgentOrchestrator: ObservableObject {
         default:
             try? await executor.execute(action, mouseSpeed: config.mouseSpeed)
         }
+    }
+
+    /// Zero-latency local router for unambiguous single-step OS commands.
+    /// Anything requiring visual understanding or multi-step reasoning goes straight to Nexus.
+    public static func matchFastPath(_ raw: String) -> ActionCommand? {
+        let cleaned = raw
+            .lowercased()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: ".!?,"))
+
+        // Reject compound multi-step commands so Nexus handles them end-to-end
+        if cleaned.contains(" and ") || cleaned.contains(" then ") || cleaned.contains(",") {
+            return nil
+        }
+
+        // Direct keyboard shortcuts
+        switch cleaned {
+        case "new tab", "open a new tab", "open new tab":
+            return .pressKey(key: "t", modifiers: ["cmd"])
+        case "close tab", "close this tab":
+            return .pressKey(key: "w", modifiers: ["cmd"])
+        case "refresh", "reload", "refresh page", "reload page", "reload this page":
+            return .pressKey(key: "r", modifiers: ["cmd"])
+        case "go back", "back":
+            return .pressKey(key: "[", modifiers: ["cmd"])
+        case "go forward", "forward":
+            return .pressKey(key: "]", modifiers: ["cmd"])
+        case "copy", "copy that", "copy this":
+            return .pressKey(key: "c", modifiers: ["cmd"])
+        case "paste", "paste it", "paste that":
+            return .pressKey(key: "v", modifiers: ["cmd"])
+        case "undo", "undo that":
+            return .pressKey(key: "z", modifiers: ["cmd"])
+        case "redo", "redo that":
+            return .pressKey(key: "z", modifiers: ["cmd", "shift"])
+        case "select all":
+            return .pressKey(key: "a", modifiers: ["cmd"])
+        case "quit", "quit app", "close app", "close this app", "quit this app":
+            return .pressKey(key: "q", modifiers: ["cmd"])
+        case "hide", "hide app", "hide this app":
+            return .pressKey(key: "h", modifiers: ["cmd"])
+        case "minimize", "minimize window", "minimize this window":
+            return .pressKey(key: "m", modifiers: ["cmd"])
+        case "clear overlay", "clear annotations", "clear screen":
+            return .clearOverlay
+        case "scroll down", "scroll down a bit", "page down":
+            let loc = CGEvent(source: nil)?.location ?? CGPoint(x: 720, y: 450)
+            return .scroll(x: loc.x, y: loc.y, deltaX: 0, deltaY: -420)
+        case "scroll up", "scroll up a bit", "page up":
+            let loc = CGEvent(source: nil)?.location ?? CGPoint(x: 720, y: 450)
+            return .scroll(x: loc.x, y: loc.y, deltaX: 0, deltaY: 420)
+        default:
+            break
+        }
+
+        // Direct app launch: "open safari", "launch cursor", "switch to slack"
+        let prefixes = ["open ", "launch ", "switch to ", "go to "]
+        for prefix in prefixes where cleaned.hasPrefix(prefix) {
+            let target = String(cleaned.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
+            let knownApps: [String: String] = [
+                "safari": "Safari",
+                "chrome": "Google Chrome",
+                "google chrome": "Google Chrome",
+                "arc": "Arc",
+                "cursor": "Cursor",
+                "vscode": "Visual Studio Code",
+                "vs code": "Visual Studio Code",
+                "visual studio code": "Visual Studio Code",
+                "terminal": "Terminal",
+                "iterm": "iTerm",
+                "ghostty": "Ghostty",
+                "warp": "Warp",
+                "finder": "Finder",
+                "notes": "Notes",
+                "slack": "Slack",
+                "spotify": "Spotify",
+                "messages": "Messages",
+                "mail": "Mail",
+                "calendar": "Calendar",
+                "textedit": "TextEdit",
+                "text edit": "TextEdit",
+                "settings": "System Settings",
+                "system settings": "System Settings",
+                "xcode": "Xcode",
+                "figma": "Figma",
+                "notion": "Notion",
+                "linear": "Linear",
+                "discord": "Discord",
+                "whatsapp": "WhatsApp",
+                "zoom": "zoom.us"
+            ]
+            if let appName = knownApps[target] {
+                return .openApp(name: appName)
+            }
+        }
+
+        return nil
     }
 
     private func addOverlayItem(_ item: OverlayItem) {

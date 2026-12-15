@@ -1,5 +1,5 @@
 import Foundation
-import AVFoundation
+@preconcurrency import AVFoundation
 
 /// High-accuracy Cloud Speech-to-Text engine supporting:
 /// 1. Deepgram Nova-3 real-time WebSocket streaming (16kHz linear16 PCM, built-in neural VAD + UtteranceEnd)
@@ -179,7 +179,7 @@ public final class CloudSTTEngine: @unchecked Sendable {
     // MARK: - Deepgram Nova-3 WebSocket
 
     private func startDeepgramWebSocket(apiKey: String) {
-        let urlStr = "wss://api.deepgram.com/v1/listen?model=nova-3&encoding=linear16&sample_rate=16000&channels=1&smart_format=true&interim_results=true&vad_events=true&endpointing=550&utterance_end_ms=1100"
+        let urlStr = "wss://api.deepgram.com/v1/listen?model=nova-3&encoding=linear16&sample_rate=16000&channels=1&smart_format=true&interim_results=true&vad_events=true&endpointing=300&utterance_end_ms=750"
         guard let url = URL(string: urlStr) else { return }
         var req = URLRequest(url: url)
         req.setValue("Token \(apiKey)", forHTTPHeaderField: "Authorization")

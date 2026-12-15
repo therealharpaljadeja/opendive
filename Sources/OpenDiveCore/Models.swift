@@ -18,23 +18,23 @@ public enum MouseSpeed: String, Codable, CaseIterable, Sendable {
 
     public var moveDuration: TimeInterval {
         switch self {
-        case .slow: return 0.32
-        case .normal: return 0.16
-        case .fast: return 0.07
+        case .slow: return 0.28
+        case .normal: return 0.12
+        case .fast: return 0.04
         case .instant: return 0.0
         }
     }
 }
 
 public enum ReasoningEffort: String, Codable, CaseIterable, Sendable {
-    case low
     case none
+    case low
     case medium
 
     public var label: String {
         switch self {
-        case .none: return "None"
-        case .low: return "Low (Fastest)"
+        case .none: return "None (Fastest)"
+        case .low: return "Low"
         case .medium: return "Medium"
         }
     }
@@ -85,28 +85,28 @@ public struct OpenDiveConfig: Codable, Sendable, Equatable {
     public static let `default` = OpenDiveConfig(
         baseURL: "https://api.fireworks.ai/inference/v1",
         model: "auto",
-        reasoningEffort: .low,
+        reasoningEffort: .none,
         mouseSpeed: .fast,
         sttProvider: .deepgram,
         customInstructions: "",
         confirmDestructiveActions: true,
         captureMaxWidth: 1024,
         jpegQuality: 0.42,
-        silenceEndpointSeconds: 1.0,
+        silenceEndpointSeconds: 0.7,
         maxStepsPerTurn: 12
     )
 
     public init(
         baseURL: String = "https://api.fireworks.ai/inference/v1",
         model: String = "auto",
-        reasoningEffort: ReasoningEffort = .low,
+        reasoningEffort: ReasoningEffort = .none,
         mouseSpeed: MouseSpeed = .fast,
         sttProvider: STTProvider = .deepgram,
         customInstructions: String = "",
         confirmDestructiveActions: Bool = true,
         captureMaxWidth: Int = 1024,
         jpegQuality: Double = 0.42,
-        silenceEndpointSeconds: Double = 1.0,
+        silenceEndpointSeconds: Double = 0.7,
         maxStepsPerTurn: Int = 12
     ) {
         self.baseURL = baseURL
