@@ -22,8 +22,7 @@ let package = Package(
                 .linkedFramework("Speech"),
                 .linkedFramework("CoreGraphics"),
                 .linkedFramework("CoreImage"),
-                .linkedFramework("AppKit"),
-                .linkedFramework("Security")
+                .linkedFramework("AppKit")
             ]
         ),
         .executableTarget(
