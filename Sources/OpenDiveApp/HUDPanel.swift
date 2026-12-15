@@ -7,8 +7,8 @@ private final class KeyablePanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// Minimal black/white/grey floating Skydive HUD pill with Intern typography.
-/// Excluded from OpenDive's own ScreenCaptureKit filter so it never obscures the desktop for Nexus.
+/// Minimal monochrome floating HUD pill with Intern typography.
+/// Generous transparent padding ensures the soft drop shadow is never clipped by the window edge.
 @MainActor
 public final class HUDPanelController {
     private let panel: KeyablePanel
@@ -20,12 +20,12 @@ public final class HUDPanelController {
         let hudView = HUDPillView(orchestrator: orchestrator)
         let hosting = NSHostingView(rootView: hudView)
 
-        let width: CGFloat = 520
-        let height: CGFloat = 112
+        let width: CGFloat = 600
+        let height: CGFloat = 168
         let screen = NSScreen.main?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         let origin = CGPoint(
             x: screen.midX - width / 2,
-            y: screen.minY + 36
+            y: screen.minY + 14
         )
 
         let p = KeyablePanel(
@@ -74,65 +74,72 @@ struct HUDPillView: View {
             }
 
             HStack(spacing: 10) {
-                // Voice toggle / live waveform button
+                // Mic / live waveform button
                 Button {
                     orchestrator.toggleVoice()
                 } label: {
                     ZStack {
                         Circle()
-                            .fill(orchestrator.isVoiceActive ? Color.white : Color.white.opacity(0.10))
-                            .frame(width: 34, height: 34)
+                            .fill(orchestrator.isVoiceActive ? Color.white : Color(white: 0.16))
+                            .frame(width: 32, height: 32)
                         if orchestrator.isVoiceActive {
                             MiniWaveform(level: orchestrator.audioLevel)
                         } else {
                             Image(systemName: "mic.fill")
                                 .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(.white)
+                                .foregroundColor(.white.opacity(0.9))
                         }
                     }
                 }
                 .buttonStyle(.plain)
-                .help("Toggle Voice (or press Ctrl+Space)")
+                .help("Toggle Voice")
 
-                // Seamless voice transcript / text input field
-                TextField(
-                    orchestrator.isVoiceActive ? (orchestrator.liveTranscript.isEmpty ? "Listening..." : orchestrator.liveTranscript) : "Talk or type...",
-                    text: $inputText
-                )
-                .textFieldStyle(.plain)
-                .font(.custom("Intern-Regular", size: 14))
-                .foregroundColor(.white)
-                .onSubmit {
-                    let cmd = inputText
-                    inputText = ""
-                    orchestrator.submitCommand(cmd)
+                // Main input / crisp live transcript area
+                if orchestrator.isVoiceActive && inputText.isEmpty {
+                    Text(orchestrator.liveTranscript.isEmpty ? "Listening..." : orchestrator.liveTranscript)
+                        .font(.custom("Intern-Regular", size: 13.5))
+                        .foregroundColor(orchestrator.liveTranscript.isEmpty ? Color(white: 0.5) : .white)
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    TextField("Talk or type...", text: $inputText)
+                        .textFieldStyle(.plain)
+                        .font(.custom("Intern-Regular", size: 13.5))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .onSubmit {
+                            let cmd = inputText
+                            inputText = ""
+                            orchestrator.submitCommand(cmd)
+                        }
                 }
 
-                // Compact status + latency badge
-                statusBadge
+                // Compact status / latency pill
+                statusPill
 
-                // Stop button (also double-Esc)
+                // Stop button when busy
                 if isBusy {
                     Button {
                         orchestrator.emergencyStop()
                     } label: {
                         Image(systemName: "stop.fill")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.system(size: 9, weight: .bold))
                             .foregroundColor(.black)
                             .frame(width: 24, height: 24)
                             .background(Circle().fill(Color.white))
                     }
                     .buttonStyle(.plain)
-                    .help("Stop immediately (Esc twice)")
+                    .help("Stop (Esc twice)")
                 }
 
-                // Settings popover button
+                // Settings button
                 Button {
                     showSettings.toggle()
                 } label: {
                     Image(systemName: "slider.horizontal.3")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.white.opacity(0.65))
+                        .foregroundColor(Color(white: 0.6))
                         .frame(width: 26, height: 26)
                 }
                 .buttonStyle(.plain)
@@ -140,19 +147,24 @@ struct HUDPillView: View {
                     SettingsView(orchestrator: orchestrator)
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.leading, 8)
+            .padding(.trailing, 12)
+            .padding(.vertical, 8)
+            .frame(width: 520)
             .background(
                 Capsule()
-                    .fill(Color(white: 0.08).opacity(0.95))
+                    .fill(Color(white: 0.07))
                     .overlay(
                         Capsule()
-                            .stroke(Color.white.opacity(0.14), lineWidth: 1)
+                            .stroke(Color.white.opacity(0.12), lineWidth: 1)
                     )
+                    .shadow(color: .black.opacity(0.38), radius: 14, y: 6)
             )
-            .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
         }
-        .padding(8)
+        // Generous transparent padding so the soft drop shadow never clips against the NSPanel bounds
+        .padding(.horizontal, 32)
+        .padding(.bottom, 26)
+        .padding(.top, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
 
@@ -164,39 +176,53 @@ struct HUDPillView: View {
     }
 
     @ViewBuilder
-    private var statusBadge: some View {
+    private var statusPill: some View {
         HStack(spacing: 5) {
             if isBusy {
                 ProgressView()
                     .controlSize(.mini)
+                    .scaleEffect(0.75)
                     .colorScheme(.dark)
             }
             Text(statusText)
                 .font(.custom("Intern-Medium", size: 11))
-                .foregroundColor(.white.opacity(0.65))
+                .foregroundColor(statusColor)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .frame(maxWidth: 145, alignment: .trailing)
         }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(
+            Capsule()
+                .fill(Color.white.opacity(0.06))
+        )
+        .frame(maxWidth: 165, alignment: .trailing)
+    }
+
+    private var statusColor: Color {
+        if case .error = orchestrator.phase {
+            return Color.white.opacity(0.9)
+        }
+        return Color(white: 0.65)
     }
 
     private var statusText: String {
         switch orchestrator.phase {
         case .idle:
             if let ms = orchestrator.lastMetrics.firstActionMs ?? orchestrator.lastMetrics.ttftMs {
-                return "\(Int(ms))ms"
+                return "\(Int(ms)) ms"
             }
             return "⌃Space"
         case .listening:
-            return "Listening"
+            return orchestrator.config.sttProvider == .appleSpeech ? "Apple" : "Live"
         case .thinking:
-            return "Nexus..."
+            return "Nexus"
         case .acting(let desc):
             return desc
         case .awaitingConfirmation:
             return "Confirm"
         case .userTookOver:
-            return "You took over"
+            return "Paused"
         case .error(let msg):
             return msg
         }
@@ -215,7 +241,7 @@ struct HUDPillView: View {
             .buttonStyle(.plain)
             .font(.custom("Intern-SemiBold", size: 11))
             .foregroundColor(.black)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 12)
             .padding(.vertical, 4)
             .background(Capsule().fill(Color.white))
 
@@ -224,16 +250,18 @@ struct HUDPillView: View {
             }
             .buttonStyle(.plain)
             .font(.custom("Intern-Medium", size: 11))
-            .foregroundColor(.white.opacity(0.7))
+            .foregroundColor(Color(white: 0.7))
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 7)
+        .frame(width: 520)
         .background(
             Capsule()
-                .fill(Color(white: 0.14).opacity(0.96))
-                .overlay(Capsule().stroke(Color.white.opacity(0.22), lineWidth: 1))
+                .fill(Color(white: 0.11))
+                .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
+                .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
         )
     }
 }
@@ -245,7 +273,7 @@ struct MiniWaveform: View {
     var body: some View {
         HStack(spacing: 2.5) {
             ForEach(0..<multipliers.count, id: \.self) { idx in
-                let h = max(4, min(16, 4 + CGFloat(level) * 14 * multipliers[idx]))
+                let h = max(3.5, min(15, 3.5 + CGFloat(level) * 13 * multipliers[idx]))
                 RoundedRectangle(cornerRadius: 1.5)
                     .fill(Color.black)
                     .frame(width: 2.5, height: h)

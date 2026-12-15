@@ -40,11 +40,41 @@ public enum ReasoningEffort: String, Codable, CaseIterable, Sendable {
     }
 }
 
+public enum STTProvider: String, Codable, CaseIterable, Sendable {
+    case deepgram
+    case groqWhisper
+    case openAIWhisper
+    case appleSpeech
+
+    public var label: String {
+        switch self {
+        case .deepgram: return "Deepgram Nova-3 (Live)"
+        case .groqWhisper: return "Groq Whisper v3 Turbo"
+        case .openAIWhisper: return "OpenAI Transcribe"
+        case .appleSpeech: return "Apple Speech (Built-in)"
+        }
+    }
+
+    public var needsAPIKey: Bool {
+        self != .appleSpeech
+    }
+
+    public var keyPlaceholder: String {
+        switch self {
+        case .deepgram: return "Deepgram API key"
+        case .groqWhisper: return "gsk_..."
+        case .openAIWhisper: return "sk-..."
+        case .appleSpeech: return ""
+        }
+    }
+}
+
 public struct OpenDiveConfig: Codable, Sendable, Equatable {
     public var baseURL: String
     public var model: String
     public var reasoningEffort: ReasoningEffort
     public var mouseSpeed: MouseSpeed
+    public var sttProvider: STTProvider
     public var customInstructions: String
     public var confirmDestructiveActions: Bool
     public var captureMaxWidth: Int
@@ -57,11 +87,12 @@ public struct OpenDiveConfig: Codable, Sendable, Equatable {
         model: "auto",
         reasoningEffort: .low,
         mouseSpeed: .fast,
+        sttProvider: .deepgram,
         customInstructions: "",
         confirmDestructiveActions: true,
         captureMaxWidth: 1024,
         jpegQuality: 0.42,
-        silenceEndpointSeconds: 0.75,
+        silenceEndpointSeconds: 1.0,
         maxStepsPerTurn: 12
     )
 
@@ -70,17 +101,19 @@ public struct OpenDiveConfig: Codable, Sendable, Equatable {
         model: String = "auto",
         reasoningEffort: ReasoningEffort = .low,
         mouseSpeed: MouseSpeed = .fast,
+        sttProvider: STTProvider = .deepgram,
         customInstructions: String = "",
         confirmDestructiveActions: Bool = true,
         captureMaxWidth: Int = 1024,
         jpegQuality: Double = 0.42,
-        silenceEndpointSeconds: Double = 0.75,
+        silenceEndpointSeconds: Double = 1.0,
         maxStepsPerTurn: Int = 12
     ) {
         self.baseURL = baseURL
         self.model = model
         self.reasoningEffort = reasoningEffort
         self.mouseSpeed = mouseSpeed
+        self.sttProvider = sttProvider
         self.customInstructions = customInstructions
         self.confirmDestructiveActions = confirmDestructiveActions
         self.captureMaxWidth = captureMaxWidth

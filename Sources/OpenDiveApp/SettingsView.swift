@@ -5,6 +5,8 @@ import OpenDiveCore
 struct SettingsView: View {
     @ObservedObject var orchestrator: AgentOrchestrator
     @State private var apiKeyInput: String = KeychainStore.loadAPIKey() ?? ""
+    @State private var sttProvider: STTProvider = .deepgram
+    @State private var sttKeyInput: String = ""
     @State private var modelInput: String = ""
     @State private var customInstructions: String = ""
     @State private var mouseSpeed: MouseSpeed = .fast
@@ -13,7 +15,7 @@ struct SettingsView: View {
     @State private var savedFlash: Bool = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("OpenDive")
                     .font(.custom("Intern-SemiBold", size: 14))
@@ -43,6 +45,38 @@ struct SettingsView: View {
                         }
                     }
                     .font(.custom("Intern-Medium", size: 11))
+                }
+            }
+
+            // Voice / Speech-to-Text provider
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Voice Recognition (STT)")
+                    .font(.custom("Intern-Medium", size: 11))
+                    .foregroundColor(.secondary)
+                Picker("", selection: $sttProvider) {
+                    ForEach(STTProvider.allCases, id: \.self) { prov in
+                        Text(prov.label).tag(prov)
+                    }
+                }
+                .labelsHidden()
+            }
+
+            if sttProvider.needsAPIKey {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(sttProvider.label) API Key")
+                        .font(.custom("Intern-Medium", size: 11))
+                        .foregroundColor(.secondary)
+                    HStack(spacing: 6) {
+                        SecureField(sttProvider.keyPlaceholder, text: $sttKeyInput)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.custom("Intern-Regular", size: 12))
+                        Button("Paste") {
+                            if let str = NSPasteboard.general.string(forType: .string) {
+                                sttKeyInput = str.trimmingCharacters(in: .whitespacesAndNewlines)
+                            }
+                        }
+                        .font(.custom("Intern-Medium", size: 11))
+                    }
                 }
             }
 
@@ -94,8 +128,8 @@ struct SettingsView: View {
                     .font(.custom("Intern-Regular", size: 12))
             }
 
-            Toggle("Pause before destructive actions", isOn: $confirmDestructive)
-                .font(.custom("Intern-Regular", size: 12))
+            Toggle("Confirm before Trash / destructive commands", isOn: $confirmDestructive)
+                .font(.custom("Intern-Regular", size: 11.5))
 
             Divider()
 
@@ -104,7 +138,7 @@ struct SettingsView: View {
                 permBadge("Screen", ok: ScreenCaptureBuffer.hasScreenRecordingPermission())
                 permBadge("Accessibility", ok: AccessibilityTree.isTrusted())
                 let auth = SpeechEngine.authorizationStatus()
-                permBadge("Voice", ok: auth.speech == .authorized && auth.mic == .authorized)
+                permBadge("Mic", ok: auth.mic == .authorized)
             }
 
             HStack {
@@ -117,7 +151,11 @@ struct SettingsView: View {
 
                 Button(savedFlash ? "Saved" : "Save") {
                     KeychainStore.saveAPIKey(apiKeyInput)
+                    if sttProvider.needsAPIKey {
+                        KeychainStore.saveSTTAPIKey(sttKeyInput)
+                    }
                     var updated = orchestrator.config
+                    updated.sttProvider = sttProvider
                     updated.model = modelInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "auto" : modelInput.trimmingCharacters(in: .whitespacesAndNewlines)
                     updated.reasoningEffort = reasoningEffort
                     updated.mouseSpeed = mouseSpeed
@@ -131,8 +169,10 @@ struct SettingsView: View {
             }
         }
         .padding(16)
-        .frame(width: 320)
+        .frame(width: 340)
         .onAppear {
+            sttProvider = orchestrator.config.sttProvider
+            sttKeyInput = KeychainStore.loadSTTAPIKey(for: sttProvider) ?? ""
             modelInput = orchestrator.config.model
             reasoningEffort = orchestrator.config.reasoningEffort
             mouseSpeed = orchestrator.config.mouseSpeed

@@ -17,6 +17,7 @@ public final class AgentOrchestrator: ObservableObject {
 
     public let captureBuffer = ScreenCaptureBuffer()
     public let speechEngine = SpeechEngine()
+    public let cloudSTTEngine = CloudSTTEngine()
     public let nexusClient = NexusClient()
     public let executor = ActionExecutor()
     public let inputMonitor = InputMonitor()
@@ -63,40 +64,55 @@ public final class AgentOrchestrator: ObservableObject {
     }
 
     public func startVoice() {
-        let (_, axNodes) = AccessibilityTree.frontmostAppSummary(maxElements: 35, maxDepth: 4, timeBudgetSeconds: 0.04)
-        let screenHints = axNodes.map(\.title).filter { $0.count >= 2 && $0.count <= 32 }
-
-        speechEngine.configure(
-            silenceEndpointSeconds: config.silenceEndpointSeconds,
-            preferOnDevice: false,
-            contextualStrings: screenHints,
-            callbacks: SpeechEngine.Callbacks(
-                onPartialTranscript: { [weak self] text in
-                    Task { @MainActor in
-                        self?.liveTranscript = text
-                    }
-                },
-                onFinalUtterance: { [weak self] text, sttMs in
-                    Task { @MainActor in
-                        self?.liveTranscript = text
-                        self?.submitCommand(text, sttMs: sttMs)
-                    }
-                },
-                onAudioLevel: { [weak self] level in
-                    Task { @MainActor in
-                        self?.audioLevel = level
-                    }
-                },
-                onError: { [weak self] err in
-                    Task { @MainActor in
-                        self?.phase = .error(err)
-                    }
+        let callbacks = SpeechEngine.Callbacks(
+            onPartialTranscript: { [weak self] text in
+                Task { @MainActor in
+                    self?.liveTranscript = text
                 }
-            )
+            },
+            onFinalUtterance: { [weak self] text, sttMs in
+                Task { @MainActor in
+                    self?.liveTranscript = text
+                    self?.submitCommand(text, sttMs: sttMs)
+                }
+            },
+            onAudioLevel: { [weak self] level in
+                Task { @MainActor in
+                    self?.audioLevel = level
+                }
+            },
+            onError: { [weak self] err in
+                Task { @MainActor in
+                    self?.phase = .error(err)
+                }
+            }
         )
 
         do {
-            try speechEngine.startListening()
+            if config.sttProvider == .appleSpeech {
+                let (_, axNodes) = AccessibilityTree.frontmostAppSummary(maxElements: 35, maxDepth: 4, timeBudgetSeconds: 0.04)
+                let screenHints = axNodes.map(\.title).filter { $0.count >= 2 && $0.count <= 32 }
+                speechEngine.configure(
+                    silenceEndpointSeconds: config.silenceEndpointSeconds,
+                    preferOnDevice: false,
+                    contextualStrings: screenHints,
+                    callbacks: callbacks
+                )
+                try speechEngine.startListening()
+            } else {
+                guard let sttKey = KeychainStore.loadSTTAPIKey(for: config.sttProvider), !sttKey.isEmpty else {
+                    phase = .error("Add \(config.sttProvider.label) key in Settings")
+                    return
+                }
+                cloudSTTEngine.configure(
+                    provider: config.sttProvider,
+                    apiKey: sttKey,
+                    silenceEndpointSeconds: config.silenceEndpointSeconds,
+                    callbacks: callbacks
+                )
+                try cloudSTTEngine.startListening()
+            }
+            liveTranscript = ""
             isVoiceActive = true
             if case .idle = phase {
                 phase = .listening
@@ -108,6 +124,7 @@ public final class AgentOrchestrator: ObservableObject {
 
     public func stopVoice() {
         speechEngine.stopListening()
+        cloudSTTEngine.stopListening()
         isVoiceActive = false
         audioLevel = 0
         if case .listening = phase {
@@ -305,6 +322,8 @@ public final class AgentOrchestrator: ObservableObject {
         let verdict = SafetyGuard.evaluate(action, enabled: config.confirmDestructiveActions)
         if verdict.requiresConfirmation {
             let reason = verdict.reason ?? action.shortDescription
+            // Pause user-takeover detection so moving the mouse to click Allow/Cancel doesn't abort!
+            inputMonitor.setAgentActive(false)
             phase = .awaitingConfirmation(reason)
             let approved = await withCheckedContinuation { cont in
                 self.pendingConfirmation = (action, reason)
@@ -314,6 +333,7 @@ public final class AgentOrchestrator: ObservableObject {
                 appendLog("Cancelled: \(reason)")
                 return
             }
+            inputMonitor.setAgentActive(true)
         }
 
         phase = .acting(action.shortDescription)

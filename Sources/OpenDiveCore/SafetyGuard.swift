@@ -21,17 +21,11 @@ public enum SafetyGuard {
         case .pressKey(let key, let mods):
             let lowerKey = key.lowercased()
             let lowerMods = Set(mods.map { $0.lowercased() })
-            if lowerMods.contains("cmd") && (lowerKey == "delete" || lowerKey == "backspace") {
-                return Verdict(requiresConfirmation: true, reason: "Move to Trash (Cmd+Delete)")
-            }
             if lowerMods.contains("cmd") && lowerMods.contains("shift") && (lowerKey == "delete" || lowerKey == "backspace") {
                 return Verdict(requiresConfirmation: true, reason: "Empty Trash (Cmd+Shift+Delete)")
             }
-            if lowerMods.contains("cmd") && lowerKey == "q" {
-                return Verdict(requiresConfirmation: true, reason: "Quit application (Cmd+Q)")
-            }
-            if lowerMods.contains("cmd") && lowerKey == "return" {
-                return Verdict(requiresConfirmation: true, reason: "Send / Submit (Cmd+Return)")
+            if lowerMods.contains("cmd") && (lowerKey == "delete" || lowerKey == "backspace") {
+                return Verdict(requiresConfirmation: true, reason: "Move to Trash (Cmd+Delete)")
             }
             return .safe
 
