@@ -2,11 +2,16 @@ import SwiftUI
 import AppKit
 import OpenDiveCore
 
+private final class KeyablePanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
+
 /// Minimal black/white/grey floating Skydive HUD pill with Intern typography.
-/// Hidden from screen capture (`sharingType = .none`) so it never obscures the desktop for Nexus.
+/// Excluded from OpenDive's own ScreenCaptureKit filter so it never obscures the desktop for Nexus.
 @MainActor
 public final class HUDPanelController {
-    private let panel: NSPanel
+    private let panel: KeyablePanel
     private let orchestrator: AgentOrchestrator
 
     public init(orchestrator: AgentOrchestrator) {
@@ -23,7 +28,7 @@ public final class HUDPanelController {
             y: screen.minY + 36
         )
 
-        let p = NSPanel(
+        let p = KeyablePanel(
             contentRect: CGRect(origin: origin, size: CGSize(width: width, height: height)),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -34,6 +39,8 @@ public final class HUDPanelController {
         p.backgroundColor = .clear
         p.hasShadow = true
         p.isMovableByWindowBackground = true
+        p.becomesKeyOnlyIfNeeded = false
+        p.hidesOnDeactivate = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.sharingType = .readOnly
         p.contentView = hosting
@@ -42,6 +49,7 @@ public final class HUDPanelController {
 
     public func show() {
         panel.orderFrontRegardless()
+        panel.makeKey()
     }
 
     public func toggle() {
