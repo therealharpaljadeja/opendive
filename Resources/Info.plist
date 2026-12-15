@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleExecutable</key>
+    <string>OpenDive</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.harpaljadeja.opendive</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>OpenDive</string>
+    <key>CFBundleDisplayName</key>
+    <string>OpenDive</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>15.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>OpenDive listens to your voice commands in real time to control your Mac.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>OpenDive uses on-device speech recognition for ultra-low-latency voice-to-action control.</string>
+    <key>ATSApplicationFontsPath</key>
+    <string>Fonts</string>
+</dict>
+</plist>
