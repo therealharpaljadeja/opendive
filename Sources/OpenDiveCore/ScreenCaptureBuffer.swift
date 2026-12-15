@@ -41,6 +41,9 @@ public final class ScreenCaptureBuffer: NSObject, @unchecked Sendable {
     /// Starts the continuous background SCStream into RAM.
     public func startHotStream() async throws {
         if stream != nil { return }
+        guard Self.hasScreenRecordingPermission() else {
+            throw NSError(domain: "OpenDive.Capture", code: 4, userInfo: [NSLocalizedDescriptionKey: "Screen Recording permission required — grant in System Settings and restart OpenDive"])
+        }
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let display = content.displays.first else {
             throw NSError(domain: "OpenDive.Capture", code: 1, userInfo: [NSLocalizedDescriptionKey: "No active display found"])
@@ -91,8 +94,11 @@ public final class ScreenCaptureBuffer: NSObject, @unchecked Sendable {
         return try await captureOnce()
     }
 
-    /// One-shot fast capture via ScreenCaptureKit's SCScreenshotManager (or CGWindowList fallback).
+    /// One-shot fast capture via ScreenCaptureKit's SCScreenshotManager.
     public func captureOnce() async throws -> ScreenFrame {
+        guard Self.hasScreenRecordingPermission() else {
+            throw NSError(domain: "OpenDive.Capture", code: 4, userInfo: [NSLocalizedDescriptionKey: "Screen Recording permission required — grant in System Settings and restart OpenDive"])
+        }
         let screenBounds = CGDisplayBounds(CGMainDisplayID())
         let screenW = Double(screenBounds.width)
         let screenH = Double(screenBounds.height)
