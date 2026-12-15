@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import OpenDiveCore
 
 struct SettingsView: View {
@@ -32,9 +33,17 @@ struct SettingsView: View {
                 Text("Fireworks Nexus API Key")
                     .font(.custom("Intern-Medium", size: 11))
                     .foregroundColor(.secondary)
-                SecureField("fw_...", text: $apiKeyInput)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.custom("Intern-Regular", size: 12))
+                HStack(spacing: 6) {
+                    SecureField("fw_...", text: $apiKeyInput)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.custom("Intern-Regular", size: 12))
+                    Button("Paste") {
+                        if let str = NSPasteboard.general.string(forType: .string) {
+                            apiKeyInput = str.trimmingCharacters(in: .whitespacesAndNewlines)
+                        }
+                    }
+                    .font(.custom("Intern-Medium", size: 11))
+                }
             }
 
             // Model + Reasoning Effort
