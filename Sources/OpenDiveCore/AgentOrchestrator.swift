@@ -63,8 +63,13 @@ public final class AgentOrchestrator: ObservableObject {
     }
 
     public func startVoice() {
+        let (_, axNodes) = AccessibilityTree.frontmostAppSummary(maxElements: 35, maxDepth: 4, timeBudgetSeconds: 0.04)
+        let screenHints = axNodes.map(\.title).filter { $0.count >= 2 && $0.count <= 32 }
+
         speechEngine.configure(
             silenceEndpointSeconds: config.silenceEndpointSeconds,
+            preferOnDevice: false,
+            contextualStrings: screenHints,
             callbacks: SpeechEngine.Callbacks(
                 onPartialTranscript: { [weak self] text in
                     Task { @MainActor in

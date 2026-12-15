@@ -61,7 +61,7 @@ public struct OpenDiveConfig: Codable, Sendable, Equatable {
         confirmDestructiveActions: true,
         captureMaxWidth: 1024,
         jpegQuality: 0.42,
-        silenceEndpointSeconds: 0.45,
+        silenceEndpointSeconds: 0.75,
         maxStepsPerTurn: 12
     )
 
@@ -74,7 +74,7 @@ public struct OpenDiveConfig: Codable, Sendable, Equatable {
         confirmDestructiveActions: Bool = true,
         captureMaxWidth: Int = 1024,
         jpegQuality: Double = 0.42,
-        silenceEndpointSeconds: Double = 0.45,
+        silenceEndpointSeconds: Double = 0.75,
         maxStepsPerTurn: Int = 12
     ) {
         self.baseURL = baseURL

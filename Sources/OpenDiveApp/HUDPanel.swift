@@ -37,7 +37,7 @@ public final class HUDPanelController {
         p.level = .floating
         p.isOpaque = false
         p.backgroundColor = .clear
-        p.hasShadow = true
+        p.hasShadow = false
         p.isMovableByWindowBackground = true
         p.becomesKeyOnlyIfNeeded = false
         p.hidesOnDeactivate = false

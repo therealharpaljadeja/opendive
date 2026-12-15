@@ -31,7 +31,9 @@ public final class SpeechEngine: @unchecked Sendable {
     private var recognitionTask: SFSpeechRecognitionTask?
     private var callbacks = Callbacks()
 
-    private var silenceEndpointSeconds: Double = 0.45
+    private var silenceEndpointSeconds: Double = 0.75
+    private var preferOnDevice: Bool = false
+    private var contextualHints: [String] = []
     private var isListening = false
     private var currentTranscript = ""
     private var lastCommittedTranscript = ""
@@ -39,13 +41,29 @@ public final class SpeechEngine: @unchecked Sendable {
     private var endpointTimer: DispatchSourceTimer?
     private let timerQueue = DispatchQueue(label: "com.harpaljadeja.opendive.speech.timer")
 
-    public init(locale: Locale = Locale(identifier: "en-US")) {
-        self.recognizer = SFSpeechRecognizer(locale: locale) ?? SFSpeechRecognizer()
+    private static let defaultContextualStrings: [String] = [
+        "Cursor", "GitHub", "Safari", "Chrome", "Finder", "Terminal", "Xcode",
+        "Slack", "Linear", "Notion", "Figma", "VS Code", "TextEdit", "Notes",
+        "OpenDive", "Fireworks", "Nexus", "ChatGPT", "Claude", "Devin",
+        "pull request", "repo", "repository", "tab", "scroll", "click"
+    ]
+
+    public init(locale: Locale = Locale.autoupdatingCurrent) {
+        self.recognizer = SFSpeechRecognizer(locale: locale)
+            ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+            ?? SFSpeechRecognizer()
     }
 
-    public func configure(silenceEndpointSeconds: Double, callbacks: Callbacks) {
+    public func configure(
+        silenceEndpointSeconds: Double,
+        preferOnDevice: Bool = false,
+        contextualStrings: [String] = [],
+        callbacks: Callbacks
+    ) {
         lock.lock()
-        self.silenceEndpointSeconds = max(0.2, min(2.0, silenceEndpointSeconds))
+        self.silenceEndpointSeconds = max(0.35, min(2.0, silenceEndpointSeconds))
+        self.preferOnDevice = preferOnDevice
+        self.contextualHints = contextualStrings
         self.callbacks = callbacks
         lock.unlock()
     }
@@ -87,10 +105,13 @@ public final class SpeechEngine: @unchecked Sendable {
 
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
-        if recognizer.supportsOnDeviceRecognition {
+        let (useOnDevice, extraHints) = lock.withLock { (preferOnDevice, contextualHints) }
+        if useOnDevice && recognizer.supportsOnDeviceRecognition {
             request.requiresOnDeviceRecognition = true
         }
-        request.taskHint = .dictation
+        request.taskHint = .search
+        request.addsPunctuation = true
+        request.contextualStrings = Array(Set(Self.defaultContextualStrings + extraHints)).prefix(80).map { $0 }
 
         let engine = AVAudioEngine()
         let inputNode = engine.inputNode
