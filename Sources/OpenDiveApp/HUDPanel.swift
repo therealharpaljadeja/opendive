@@ -35,7 +35,7 @@ public final class HUDPanelController {
         p.hasShadow = true
         p.isMovableByWindowBackground = true
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        p.sharingType = .none
+        p.sharingType = .readOnly
         p.contentView = hosting
         self.panel = p
     }

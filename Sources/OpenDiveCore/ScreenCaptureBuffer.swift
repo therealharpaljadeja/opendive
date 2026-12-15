@@ -46,7 +46,12 @@ public final class ScreenCaptureBuffer: NSObject, @unchecked Sendable {
             throw NSError(domain: "OpenDive.Capture", code: 1, userInfo: [NSLocalizedDescriptionKey: "No active display found"])
         }
 
-        let filter = SCContentFilter(display: display, excludingWindows: [])
+        let selfBundleID = Bundle.main.bundleIdentifier
+        let excludedWindows = content.windows.filter { win in
+            guard let bid = selfBundleID else { return false }
+            return win.owningApplication?.bundleIdentifier == bid
+        }
+        let filter = SCContentFilter(display: display, excludingWindows: excludedWindows)
         let cfg = SCStreamConfiguration()
         let scale = min(1.0, Double(maxWidth) / Double(max(1, display.width)))
         cfg.width = max(320, Int(Double(display.width) * scale))
@@ -103,7 +108,12 @@ public final class ScreenCaptureBuffer: NSObject, @unchecked Sendable {
         let outW = max(320, Int(Double(display.width) * scale))
         let outH = max(200, Int(Double(display.height) * scale))
 
-        let filter = SCContentFilter(display: display, excludingWindows: [])
+        let selfBundleID = Bundle.main.bundleIdentifier
+        let excludedWindows = content.windows.filter { win in
+            guard let bid = selfBundleID else { return false }
+            return win.owningApplication?.bundleIdentifier == bid
+        }
+        let filter = SCContentFilter(display: display, excludingWindows: excludedWindows)
         let cfg = SCStreamConfiguration()
         cfg.width = outW
         cfg.height = outH

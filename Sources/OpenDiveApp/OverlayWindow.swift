@@ -27,7 +27,7 @@ public final class OverlayWindowController {
         win.hasShadow = false
         win.ignoresMouseEvents = true
         win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        win.sharingType = .none // Invisible to ScreenCaptureKit so agent never sees its own overlay
+        win.sharingType = .readOnly // Excluded from OpenDive's own SCContentFilter, visible in demos/recordings
         win.contentView = hostingView
         self.window = win
     }
